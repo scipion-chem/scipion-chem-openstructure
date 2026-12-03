@@ -51,6 +51,11 @@ CORE_SCORE_ATTR = '_coreScore'
 CORE_PB_ATTR = '_corePBValid'
 CORE_NOTE_ATTR = '_coreNote'
 
+#: core-score starts one process per worker, and each of those is kept to one thread. Its own
+#: process (RDKit, numpy, PoseBusters) is not, and its OpenMP/BLAS pools spin up one thread per
+#: core for no gain in speed, so the number of workers is the only thing that sets the cores used
+SINGLE_THREAD_ENV = 'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1'
+
 LIGAND_RESNAME = 'LIG'
 
 
@@ -263,7 +268,8 @@ class ProtCoreScore(EMProtocol):
         # core-score exits 1 when some ensemble could not be scored, having written the rest
         args += f' || test -f {os.path.join(self.getResultsDir(), "core_scores.csv")}'
 
-        Plugin.runCondaCommand(self, args=args, condaDic=OPENSTRUCT_DIC, program='core-score')
+        Plugin.runCondaCommand(self, args=args, condaDic=OPENSTRUCT_DIC,
+                               program=f'{SINGLE_THREAD_ENV} core-score')
 
     def writeInputCsv(self):
         """core-score's input: every pose, grouped by ligand"""
