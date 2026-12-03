@@ -21,14 +21,11 @@
 # *  e-mail address 'scipion@cnb.csic.es'
 # *
 # **************************************************************************
-import os
-from os.path import join, exists
-
-import pwem
 from scipion.install.funcs import InstallHelper
 
-from pyworkflow import SPA, TOMO, MODELLING
-from .constants import OPENSTRUCT_DIC
+from pwchem import Plugin as pwchemPlugin
+
+from .constants import CORE_SCORE_DIC, OPENSTRUCT_DIC
 
 _version_ = '2.11'
 _logo = "logo.png"
@@ -37,7 +34,7 @@ _references = ['']
 
 
 
-class Plugin(pwem.Plugin):
+class Plugin(pwchemPlugin):
     _homeVar = OPENSTRUCT_DIC['home']
     _pathVars = [OPENSTRUCT_DIC['home']]
     _supportedVersions = [OPENSTRUCT_DIC['version']]
@@ -65,38 +62,13 @@ class Plugin(pwem.Plugin):
             f"{cls.getEnvActivationCommand(OPENSTRUCT_DIC)} && "
             "conda install -y -c conda-forge -c bioconda openstructure",
             "OPENSTRUCTURE_INSTALLED"
+        ).addCommand(
+            # core-score runs OST's ligand comparison, so it belongs in the same env
+            f"{cls.getEnvActivationCommand(OPENSTRUCT_DIC)} && "
+            f"pip install {CORE_SCORE_DIC['name']}=={CORE_SCORE_DIC['version']}",
+            "CORE_SCORE_INSTALLED"
         ).addPackage(
             env,
             dependencies=['git', 'conda'],
             default=default
         )
-
-    @classmethod
-    def getEnvName(cls, packageDictionary):
-        """ This function returns the name of the conda enviroment for a given package. """
-        return '{}-{}'.format(packageDictionary['name'], packageDictionary['version'])
-
-    @classmethod
-    def getEnvActivationCommand(cls, packageDictionary, condaHook=True):
-        """ This function returns the conda enviroment activation command for a given package. """
-        return '{}conda activate {}'.format(cls.getCondaActivationCmd() if condaHook else '',
-                                            cls.getEnvName(packageDictionary))
-
-    @classmethod
-    def runCondaCommand(cls, protocol, args, condaDic, program, cwd=None, popen=False, silent=True, retOut=False):
-        """ General function to run conda commands """
-        result = None
-        fullProgram = f'{cls.getEnvActivationCommand(condaDic)} && {program} '
-        if not popen and not retOut:
-            protocol.runJob(fullProgram, args, env=cls.getEnviron(), cwd=cwd, numberOfThreads=1)
-        else:
-            if not retOut:
-                kwargs = {}
-                if silent:
-                    kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-                run(fullProgram + args, env=cls.getEnviron(), cwd=cwd, shell=True, **kwargs)
-            else:
-                result = subprocess.check_output(fullProgram + args, cwd=cwd, shell=True, text=True)
-        return result
-
-

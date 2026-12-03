@@ -46,6 +46,6 @@ setup(
     install_requires=[requirements],
     entry_points={'pyworkflow.plugin': 'openstructure = openstructure'},
     package_data={  # Optional
-       'openstructure': [ 'protocols.conf'],
+       'openstructure': ['protocols.conf'],
     }
 )

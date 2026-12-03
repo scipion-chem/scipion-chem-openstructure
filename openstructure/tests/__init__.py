@@ -26,3 +26,4 @@
 # **************************************************************************
 
 from .test_compareStructs import  TestCompareStructures
+from .test_coreScore import TestCoreScore
