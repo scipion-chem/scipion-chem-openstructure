@@ -24,3 +24,4 @@
 # *
 # **************************************************************************
 from .protocol_openstructure import ProtCompareStructures
+from .protocol_core_score import ProtCoreScore

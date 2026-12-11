@@ -24,3 +24,7 @@
 # **************************************************************************
 
 OPENSTRUCT_DIC = {'name': 'openstructure', 'version': '2.11', 'home': 'OPENSTRUCT_HOME'}
+
+CORE_SCORE_DIC = {'name': 'core-score', 'version': '0.6.1'}
+#: poses each pose is scored against; fixed by core-score
+CORE_NEIGHBOURS = 3

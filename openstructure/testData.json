@@ -1,8 +1,8 @@
 {
-	"datasets": ["model_building_tutorial"],
+	"datasets": ["model_building_tutorial", "smallMolecules"],
 	"skippable": {
 		"gpu": [
-
+			"test_coreScore.TestCoreScore"
 		],
 		"dependencies": [
 
