@@ -65,7 +65,7 @@ def freeChainId(model):
     free = [c for c in string.ascii_uppercase + string.ascii_lowercase + string.digits
             if c not in used]
     if not free:
-        raise Exception('The receptor already uses every chain id, so the ligand cannot be added')
+        raise ValueError('The receptor already uses every chain id, so the ligand cannot be added')
     return free[0]
 
 
@@ -79,15 +79,15 @@ def readPoseAtoms(poseFile):
     with open(poseFile) as f:
         lines = f.read().splitlines()
     if len(lines) < 4:
-        raise Exception(f'{poseFile} is not a readable SDF file')
+        raise ValueError(f'{poseFile} is not a readable SDF file')
     counts = lines[3]
     if 'V2000' not in counts:
-        raise Exception(f'{poseFile} is not a V2000 SDF file ({counts.strip()}); the pose files '
+        raise ValueError(f'{poseFile} is not a V2000 SDF file ({counts.strip()}); the pose files '
                         f'of a cofolding protocol are')
     try:
         nAtoms = int(counts[:3])
     except ValueError:
-        raise Exception(f'{poseFile} has an unreadable SDF counts line: {counts.strip()}')
+        raise ValueError(f'{poseFile} has an unreadable SDF counts line: {counts.strip()}')
 
     atoms = []
     for line in lines[4:4 + nAtoms]:
@@ -96,7 +96,7 @@ def readPoseAtoms(poseFile):
             continue
         atoms.append((element, (float(line[:10]), float(line[10:20]), float(line[20:30]))))
     if len(atoms) < 1:
-        raise Exception(f'{poseFile} holds no heavy atom')
+        raise ValueError(f'{poseFile} holds no heavy atom')
     return atoms
 
 
@@ -108,7 +108,7 @@ def writeComplex(receptorFile, poseFile, outFile):
     """
     structure = parseAtomStruct(receptorFile)
     if structure is None:
-        raise Exception(f'Unreadable receptor {receptorFile}: a PDB or mmCIF file is needed')
+        raise ValueError(f'Unreadable receptor {receptorFile}: a PDB or mmCIF file is needed')
     for extra in list(structure)[1:]:
         structure.detach_child(extra.id)
     model = structure[0]
@@ -190,8 +190,7 @@ class ProtCoreScore(EMProtocol):
     driven by the search settings rather than by the model's own uncertainty.
 
     Reference: Broster, Popovic, Kondinskaia, Deane & Imrie, arXiv:2611.27058 (2026)
-    """ % {'neighbours': CORE_NEIGHBOURS, 'minPoses': MIN_POSES, 'score': CORE_SCORE_ATTR,
-           'valid': CORE_PB_ATTR, 'note': CORE_NOTE_ATTR}
+    """
     _label = 'core score'
 
     # -------------------------- DEFINE param functions ----------------------
@@ -283,10 +282,10 @@ class ProtCoreScore(EMProtocol):
                 self.info(f'{name}: {len(poses)} pose(s), CORE needs at least {MIN_POSES}; skipped')
                 continue
             # core-score takes the ligand itself too, to find it inside each complex
-            rows += [dict(ensemble=name, ligand=poses[0]['poseFile'], predictions=pose['complexFile'],
-                          ligand_chain=pose['ligandChain']) for pose in poses]
+            rows += [{'ensemble': name, 'ligand': poses[0]['poseFile'], 'predictions': pose['complexFile'],
+                      'ligand_chain': pose['ligandChain']} for pose in poses]
         if not rows:
-            raise Exception(f'No ligand has {MIN_POSES} poses, so none can be scored. Predict '
+            raise ValueError(f'No ligand has {MIN_POSES} poses, so none can be scored. Predict '
                             f'more poses per ligand (more diffusion samples, or several seeds).')
 
         with open(self.getInputCsv(), 'w', newline='') as f:
@@ -316,7 +315,7 @@ class ProtCoreScore(EMProtocol):
                 scored += 1
 
         if not scored:
-            raise Exception('No ligand could be scored. The notes of the output molecules, and '
+            raise RuntimeError('No ligand could be scored. The notes of the output molecules, and '
                             f'{self.getResultsDir()}, say why.')
         outputSet.updateMolClass()
         self._defineOutputs(outputSmallMolecules=outputSet)
@@ -339,9 +338,9 @@ class ProtCoreScore(EMProtocol):
         Poses the cofolding protocol discarded are not here: they are not in its output
         set, and they were dropped for disagreeing with the ligand it was asked to fold.
         """
-        return [dict(ensemble=self.getEnsembleName(mol),
-                     poseFile=os.path.abspath(mol.getPoseFile()),
-                     receptorFile=os.path.abspath(mol.getProteinFile()))
+        return [{'ensemble': self.getEnsembleName(mol),
+                 'poseFile': os.path.abspath(mol.getPoseFile()),
+                 'receptorFile': os.path.abspath(mol.getProteinFile())}
                 for mol in self.inputSmallMolecules.get()]
 
     def getPreparedPoses(self):
@@ -436,3 +435,10 @@ class ProtCoreScore(EMProtocol):
                                 f'validated on 25 poses per ligand; with a handful it is a coarse '
                                 f'measure.')
         return warnings
+
+
+# The help is the class docstring, which Python only keeps as a plain literal: its values
+# are filled in here, from the constants the protocol itself uses
+ProtCoreScore.__doc__ = ProtCoreScore.__doc__ % {
+    'neighbours': CORE_NEIGHBOURS, 'minPoses': MIN_POSES,
+    'score': CORE_SCORE_ATTR, 'valid': CORE_PB_ATTR, 'note': CORE_NOTE_ATTR}
